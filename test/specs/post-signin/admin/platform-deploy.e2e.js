@@ -214,7 +214,14 @@ describeOnMockStack(
       })
 
       it('refuses a second deployment to Infradev while one is open', async () => {
-        await chooseRelease(NEWEST)
+        // The mock finishes the upgrade about 15 seconds after it was asked
+        // for, and this cannot pause it. So the second deployment is the same
+        // release: while the upgrade is open it can still be chosen (Infradev
+        // runs START), and is refused here. Once the upgrade has finished
+        // Infradev runs UPGRADE, so the page refuses to choose it again
+        // before anything is deployed: a slow run fails the test, it never
+        // deploys a second release that later tests would trip over.
+        await chooseRelease(UPGRADE)
         await AdminPlatformCheckPage.deploy()
 
         await expect(browser).toHaveUrl(
