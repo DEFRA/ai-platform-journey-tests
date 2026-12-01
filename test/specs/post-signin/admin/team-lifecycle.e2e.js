@@ -109,7 +109,7 @@ describeOnMockStack(
         )
         await expect(AdminReasonPage.note).toHaveText(
           expect.stringContaining(
-            'To stop calls, disable its credentials on the Deployments tab.'
+            'To stop calls, disable its credentials on the Team deployments tab.'
           )
         )
 

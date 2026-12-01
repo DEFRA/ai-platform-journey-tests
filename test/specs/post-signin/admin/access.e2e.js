@@ -5,6 +5,7 @@ import AdminTabs from '#components/admin-tabs.component'
 import ErrorPage from '#page-objects/error.page'
 import AdminTeamsPage from '#page-objects/admin/teams.page'
 import AdminDeploymentsPage from '#page-objects/admin/deployments.page'
+import AdminPlatformPage from '#page-objects/admin/platform.page'
 import AdminAuditPage from '#page-objects/admin/audit.page'
 import { signInAs, removePlatformAdminRole } from '#support/admin-session'
 import { isMockStack } from '#support/mock-stack'
@@ -31,19 +32,38 @@ describeOnMockStack('Platform Admin: who can use the Admin area', () => {
       await expect(browser).toHaveUrl(expect.stringContaining('/admin/teams'))
       await expect(AdminTeamsPage.pageHeading).toHaveText('Teams')
       await expect(await AdminTabs.tabTexts()).toEqual(
-        expect.arrayContaining(['Teams', 'Deployments', 'Audit log'])
+        expect.arrayContaining([
+          'Teams',
+          'Team deployments',
+          'Platform deployments',
+          'Audit log'
+        ])
       )
       await expect(AdminTabs.currentTab).toHaveText('Teams')
     })
 
-    it('moves to the Deployments tab and marks it as the current one', async () => {
-      await AdminTabs.tab('Deployments').click()
+    it('moves to the Team deployments tab and marks it as the current one', async () => {
+      await AdminTabs.tab('Team deployments').click()
 
       await expect(browser).toHaveUrl(
         expect.stringContaining('/admin/deployments')
       )
-      await expect(AdminDeploymentsPage.pageHeading).toHaveText('Deployments')
-      await expect(AdminTabs.currentTab).toHaveText('Deployments')
+      await expect(AdminDeploymentsPage.pageHeading).toHaveText(
+        'Team deployments'
+      )
+      await expect(AdminTabs.currentTab).toHaveText('Team deployments')
+    })
+
+    it('moves to the Platform deployments tab and marks it as the current one', async () => {
+      await AdminTabs.tab('Platform deployments').click()
+
+      await expect(browser).toHaveUrl(
+        expect.stringContaining('/admin/platform')
+      )
+      await expect(AdminPlatformPage.pageHeading).toHaveText(
+        'Platform deployments'
+      )
+      await expect(AdminTabs.currentTab).toHaveText('Platform deployments')
     })
 
     it('moves to the Audit log tab and marks it as the current one', async () => {
@@ -66,7 +86,7 @@ describeOnMockStack('Platform Admin: who can use the Admin area', () => {
 
     for (const [page, path] of [
       ['the Teams tab', '/admin/teams'],
-      ['the Deployments tab', '/admin/deployments'],
+      ['the Team deployments tab', '/admin/deployments'],
       ['the Audit log tab', '/admin/audit'],
       ['a team page', '/admin/teams/no-such-team'],
       ['a deployment', '/admin/deployments/000000000000000000000000/infradev'],
