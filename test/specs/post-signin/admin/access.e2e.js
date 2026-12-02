@@ -31,14 +31,13 @@ describeOnMockStack('Platform Admin: who can use the Admin area', () => {
 
       await expect(browser).toHaveUrl(expect.stringContaining('/admin/teams'))
       await expect(AdminTeamsPage.pageHeading).toHaveText('Teams')
-      await expect(await AdminTabs.tabTexts()).toEqual(
-        expect.arrayContaining([
-          'Teams',
-          'Team deployments',
-          'Platform deployments',
-          'Audit log'
-        ])
-      )
+      await expect(await AdminTabs.tabTexts()).toEqual([
+        'Teams',
+        'Team deployments',
+        'Platform deployments',
+        'Usage',
+        'Audit log'
+      ])
       await expect(AdminTabs.currentTab).toHaveText('Teams')
     })
 

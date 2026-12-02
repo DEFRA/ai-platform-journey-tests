@@ -2,7 +2,8 @@ import { $ } from '@wdio/globals'
 
 import { readEach } from '#support/element-values'
 
-// The tabs under the Admin heading: Teams, Audit log and, once built, others.
+// The tabs under the Admin heading: Teams, Team deployments, Platform
+// deployments, Usage and Audit log.
 // The current one is marked with aria-current="page".
 class AdminTabs {
   get root() {

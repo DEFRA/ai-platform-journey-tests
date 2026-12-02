@@ -61,6 +61,7 @@ describeOnMockStack(
           'Teams',
           'Team deployments',
           'Platform deployments',
+          'Usage',
           'Audit log'
         ])
 
@@ -257,8 +258,8 @@ describeOnMockStack(
         await expect(
           AdminPlatformOperationPage.summaryValue('Order')
         ).not.toBeExisting()
-        await expect(AdminPlatformOperationPage.rollBackNote).toHaveText(
-          `Deploy ${START} to ${ENV_NAME} to roll it back.`
+        await expect(AdminPlatformOperationPage.deployAgainLink).toHaveText(
+          `Deploy to ${ENV_NAME}`
         )
       })
 

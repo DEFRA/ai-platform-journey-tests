@@ -56,10 +56,6 @@ class AdminPlatformOperationPage extends Page {
     return $('[data-testid="deploy-again"]')
   }
 
-  get rollBackNote() {
-    return $('[data-testid="roll-back"]')
-  }
-
   get backToPlatformLink() {
     return $('[data-testid="back-to-platform"]')
   }
