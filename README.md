@@ -110,9 +110,14 @@ in (a deployed environment, or the frontend's `dev:mock-oidc` provider).
 
 `access`, `teams`, `members`, `audit` and `no-script` cover the Admin area: who can use it, finding and opening a
 team, adding and removing members, the audit log, and the search forms with script switched off. `deployments`,
-`credentials` and `team-lifecycle` cover the Deployments tab (the list with its environment tabs and filters, a
+`credentials` and `team-lifecycle` cover the Team deployments tab (the list with its environment tabs and filters, a
 deployment's health, Reconcile and Retry), Disable and Enable credentials, revoking one client secret, and Disable
-team and Enable team with what a team member then sees, each with the audit rows it leaves. They run only with
+team and Enable team with what a team member then sees, each with the audit rows it leaves. `platform-deploy` covers
+the Platform deployments tab: the release each environment runs, choosing a release (prefilled with the current one,
+Show more releases), upgrading Infradev and following it to Deployed, Deploy off while one is open, a rollback that
+needs a reason, a deployment the checks refuse (no Try again), and who is refused. It needs the backend's mock
+orchestrator, whose fixture serves Infradev on v0.14.0 and ten releases, and it forgets the platform deployments
+earlier runs made (`clearPlatformDeployments`, only the `platform` pin operations in the local MongoDB). They run only with
 `JOURNEY_TEST_SIGN_IN=mock` (otherwise they are skipped) because they set up what the portal pages cannot:
 
 - The mock signs in one person, so "a person who is not a Platform Admin" is that same person with the

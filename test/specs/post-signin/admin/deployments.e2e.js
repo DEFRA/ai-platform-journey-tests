@@ -36,7 +36,7 @@ function waitForQuery(name, value) {
   )
 }
 
-describeOnMockStack('Platform Admin: the Deployments tab', function () {
+describeOnMockStack('Platform Admin: the Team deployments tab', function () {
   // The set up deploys a model for three teams, which the mock orchestrator
   // finishes in about twenty seconds each.
   this.timeout(Math.max(this.timeout(), 600000))
@@ -75,13 +75,15 @@ describeOnMockStack('Platform Admin: the Deployments tab', function () {
   describe('the list', () => {
     it('is a tab of the Admin area and shows each environment as a tab', async () => {
       await AdminTeamsPage.open()
-      await AdminTabs.tab('Deployments').click()
+      await AdminTabs.tab('Team deployments').click()
 
       await expect(browser).toHaveUrl(
         expect.stringContaining('/admin/deployments')
       )
-      await expect(AdminDeploymentsPage.pageHeading).toHaveText('Deployments')
-      await expect(AdminTabs.currentTab).toHaveText('Deployments')
+      await expect(AdminDeploymentsPage.pageHeading).toHaveText(
+        'Team deployments'
+      )
+      await expect(AdminTabs.currentTab).toHaveText('Team deployments')
 
       // The tab of the journeys' environment, whichever the list opens on.
       await AdminDeploymentsPage.environmentTab(ENVIRONMENT_LABEL).click()

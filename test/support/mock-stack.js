@@ -2,8 +2,8 @@ import process from 'node:process'
 import { MongoClient } from 'mongodb'
 
 // Setup for journeys that need data the portal pages cannot create: who holds
-// the Platform Admin role, and a team that is pending removal (Delete team is
-// deferred, so no page makes one). It talks to the local stack's
+// the Platform Admin role, a team that is pending removal (Delete team is
+// deferred, so no page makes one) and a clean slate of platform deployments. It talks to the local stack's
 // MongoDB directly and only when the stack signs in with the mock provider
 // (JOURNEY_TEST_SIGN_IN=mock). It never runs against a deployed environment.
 //
@@ -15,6 +15,8 @@ const MOCK_USER_OID =
   process.env.JOURNEY_TEST_MOCK_OID || '11111111-1111-4111-8111-111111111111'
 const PLATFORM_ADMIN_ROLE = 'platform-admin'
 const PENDING_REMOVAL = 'pending-removal'
+// The team name of every platform pin operation (the backend's PLATFORM_TEAM).
+const PLATFORM_TEAM = 'platform'
 const MONGO_URI =
   process.env.JOURNEY_TEST_MONGO_URI || 'mongodb://127.0.0.1:27017/'
 // The backend's own default database; set when the backend is started with its own.
@@ -79,6 +81,18 @@ export async function setMockUserPlatformAdmin(isAdmin) {
   if (matchedCount !== 1) {
     throw new Error('The mock user has no record yet: sign in once first')
   }
+}
+
+/**
+ * Forgets the platform deployments the mock orchestrator has made, so each
+ * environment is back on the release the mock starts it on (Infradev on
+ * v0.14.0) and no deployment is open. A platform deployment is an operation on
+ * the `platform` pin, which no page can delete.
+ */
+export async function clearPlatformDeployments() {
+  await withDatabase((db) =>
+    db.collection('operations').deleteMany({ 'target.team': PLATFORM_TEAM })
+  )
 }
 
 /**
