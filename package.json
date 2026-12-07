@@ -7,9 +7,9 @@
     "node": ">=24"
   },
   "imports": {
-    "#page-objects/*": "./test/page-objects/*",
-    "#components/*": "./test/components/*",
-    "#support/*": "./test/support/*"
+    "#page-objects/*": "./test/page-objects/*.js",
+    "#components/*": "./test/components/*.js",
+    "#support/*": "./test/support/*.js"
   },
   "scripts": {
     "clean": "rm -rf allure-results && rm -rf allure-report",
