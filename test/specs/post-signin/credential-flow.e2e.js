@@ -6,6 +6,7 @@ import ConnectModelPage from '#page-objects/connect/model.page'
 import DetailsPage from '#page-objects/connect/details.page'
 import CheckPage from '#page-objects/connect/check.page'
 import CredentialPage from '#page-objects/connect/credential.page'
+import PersonalAccessPage from '#page-objects/manage/personal-access.page'
 import ServiceNavigation from '#components/service-navigation.component'
 
 const MODEL_SLUG = process.env.JOURNEY_TEST_MODEL_SLUG || 'gpt-4o'
@@ -29,5 +30,13 @@ describe('Post-signin: research tier credential flow', () => {
     await expect(CredentialPage.secretField).toBeDisplayed()
     const secret = await CredentialPage.secretField.getValue()
     expect(secret).not.toBe('')
+  })
+
+  it('shows the renewal cap the backend holds on Personal access', async () => {
+    await PersonalAccessPage.open()
+
+    await expect(PersonalAccessPage.lead).toHaveText(
+      expect.stringMatching(/you can renew it up to \d+ times\.$/)
+    )
   })
 })
