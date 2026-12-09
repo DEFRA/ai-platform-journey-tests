@@ -75,6 +75,10 @@ and changes limits, so the backend must offer a team model in `JOURNEY_TEST_ENVI
 `JOURNEY_TEST_TEAM_MODEL_NAME`, default `GPT-4o`). The `[mock:...]` markers only work with
 `TENANT_ORCHESTRATOR=mock`, so that test only runs with `JOURNEY_TEST_SIGN_IN=mock` (the local stack).
 
+`credential-flow.e2e.js` checks that Personal access shows the renewal cap the backend holds. Set
+`JOURNEY_TEST_RENEWAL_CAP` to the environment's `RESEARCH_RENEWAL_CAP` (default `3`, the backend's
+default), so a hard-coded or stale value in the frontend fails the test.
+
 ### B28 team-request journeys
 
 `test/specs/post-signin/team-request/` holds the journeys for asking for models

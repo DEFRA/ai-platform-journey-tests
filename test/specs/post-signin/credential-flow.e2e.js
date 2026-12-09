@@ -10,6 +10,8 @@ import PersonalAccessPage from '#page-objects/manage/personal-access.page'
 import ServiceNavigation from '#components/service-navigation.component'
 
 const MODEL_SLUG = process.env.JOURNEY_TEST_MODEL_SLUG || 'gpt-4o'
+// The cap the environment's backend holds (RESEARCH_RENEWAL_CAP, 3 by default).
+const RENEWAL_CAP = process.env.JOURNEY_TEST_RENEWAL_CAP || '3'
 
 describe('Post-signin: research tier credential flow', () => {
   it('signs in, requests a shared credential and reveals the key once', async () => {
@@ -36,7 +38,7 @@ describe('Post-signin: research tier credential flow', () => {
     await PersonalAccessPage.open()
 
     await expect(PersonalAccessPage.lead).toHaveText(
-      expect.stringMatching(/you can renew it up to \d+ times\.$/)
+      expect.stringContaining(`you can renew it up to ${RENEWAL_CAP} times.`)
     )
   })
 })
