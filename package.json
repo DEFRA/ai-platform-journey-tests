@@ -34,7 +34,7 @@
   "license": "OGL-UK-3.0",
   "dependencies": {
     "@wdio/allure-reporter": "10.2.0",
-    "@wdio/browserstack-service": "10.0.1",
+    "@wdio/browserstack-service": "10.0.2",
     "@wdio/cli": "10.2.0",
     "@wdio/globals": "10.2.0",
     "@wdio/junit-reporter": "10.2.0",
