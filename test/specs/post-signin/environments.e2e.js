@@ -43,7 +43,7 @@ async function teamSlugFromAddress() {
   return slug
 }
 
-// From the chosen environment's page: the overview's own "Deploy a model" link
+// From the chosen environment's page: the overview's own "Add a model" link
 // names no environment, so the portal would pick its first one.
 async function deployModel(teamSlug, purpose) {
   await OverviewPage.open(teamSlug)
@@ -74,11 +74,11 @@ describe('Post-signin: environments and deployments', function () {
     const links = await ServiceNavigation.linkTexts()
 
     await expect(links.filter((text) => text !== 'Admin')).toEqual([
-      'Home',
-      'Model catalogue',
-      'Personal access',
       'Teams',
       'Environments',
+      'Usage',
+      'Model catalogue',
+      'Your keys',
       'Help'
     ])
   })
@@ -87,7 +87,7 @@ describe('Post-signin: environments and deployments', function () {
     await ServiceNavigation.link('Environments').click()
 
     await expect(browser).toHaveUrl(expect.stringContaining('/environments'))
-    await expect(TeamsPage.teamLink(failingTeam.name)).toBeDisplayed()
+    await expect(TeamsPage.teamOption(failingTeam.name)).toBeExisting()
 
     await TeamsPage.chooseTeam(readyTeam.name)
 
@@ -95,9 +95,7 @@ describe('Post-signin: environments and deployments', function () {
     await expect(browser).toHaveUrl(
       expect.stringContaining(`/environments/${readySlug}`)
     )
-    await expect(OverviewPage.pageHeading).toHaveText(
-      'Environments and deployments'
-    )
+    await expect(OverviewPage.pageHeading).toHaveText('Environments')
   })
 
   it('shows the overview of the team with the environment and no changes', async () => {

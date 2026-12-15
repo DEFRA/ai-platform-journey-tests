@@ -23,7 +23,7 @@ export async function chooseModels({ teamSlug, modelSlugs, purpose }) {
 }
 
 /**
- * Presses "Request access" and waits for the request page.
+ * Presses "Add model" (or "Add models") and waits for the request page.
  * @returns {Promise<string>} The request page's path.
  */
 export async function submitRequest() {

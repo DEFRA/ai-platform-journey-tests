@@ -42,7 +42,7 @@ export async function answerFederateQuestions(teamSlug, service) {
 }
 
 /**
- * Makes a passwordless credential for a CDP service in the team's environment,
+ * Makes a connected application for a CDP service in the team's environment,
  * as the person signed in (a team Admin), and waits until the change has
  * finished, well or not. The mock orchestrator ends it as the service name says
  * (`mock-deploy-failed` in the name fails it); without a marker it ends ready.
@@ -70,7 +70,7 @@ export async function federateCdpService(teamSlug, service) {
     {
       interval: POLL_MS,
       timeout: journeyData.deployTimeoutMs,
-      timeoutMsg: `Expected the passwordless credential for ${service} to finish`
+      timeoutMsg: `Expected the connected application for ${service} to finish`
     }
   )
 

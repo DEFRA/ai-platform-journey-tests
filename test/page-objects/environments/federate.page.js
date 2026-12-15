@@ -1,7 +1,7 @@
 import { $ } from '@wdio/globals'
 import { Page } from '#page-objects/page'
 
-// A team Admin makes a passwordless credential for an application running on
+// A team Admin makes a connected application for an application running on
 // CDP, one question to a page: where it runs, which environments, its service,
 // then the answers to check. The last page follows the change.
 class FederatePage extends Page {

@@ -213,7 +213,7 @@ describeOnMockStack(
         )
       })
 
-      it('sees the banner on the environment, with Deploy a model and Add a client secret greyed out', async () => {
+      it('sees the banner on the environment, with Add a model and Add a client secret greyed out', async () => {
         await EnvironmentPage.open(slug, ENVIRONMENT)
 
         await expect(TeamLockBanner.heading).toHaveText(DISABLED_BANNER)
