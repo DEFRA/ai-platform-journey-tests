@@ -1,22 +1,25 @@
-import { $, $$ } from '@wdio/globals'
+import { $ } from '@wdio/globals'
 import { Page } from '#page-objects/page'
 
-// Environments: the person's teams, to choose one (more than one team).
+// A team's Environments page, with the select that chooses another of the
+// person's teams (more than one team). `/environments` itself opens the team
+// they used last, or their first.
 class TeamsPage extends Page {
   open() {
     return super.open('/environments')
   }
 
-  get teamLinks() {
-    return $$('[data-testid="team-link"]')
+  get teamSelect() {
+    return $('[data-testid="team-switcher"] select')
   }
 
-  teamLink(teamName) {
-    return $(`[data-testid="team-link"]=${teamName}`)
+  teamOption(teamName) {
+    return this.teamSelect.$(`option=${teamName}`)
   }
 
+  // With script, choosing a team goes to it; the select has no button to press.
   chooseTeam(teamName) {
-    return this.teamLink(teamName).click()
+    return this.teamSelect.selectByVisibleText(teamName)
   }
 }
 
