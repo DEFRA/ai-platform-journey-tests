@@ -298,11 +298,12 @@ describeOnMockStack(
 
         await expect(
           rows.some(
-            (text) => text.includes(`ends ${kept}`) && text.includes('active')
+            (text) =>
+              text.includes(`secret ending ${kept}`) && text.includes('active')
           )
         ).toBe(true)
         await expect(
-          rows.some((text) => text.includes(`ends ${revoked}`))
+          rows.some((text) => text.includes(`secret ending ${revoked}`))
         ).toBe(false)
       })
 
