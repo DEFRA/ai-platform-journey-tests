@@ -17,7 +17,14 @@ class TeamsPage extends Page {
     return this.teamSelect.$(`option=${teamName}`)
   }
 
-  // With script, choosing a team goes to it; the select has no button to press.
+  // The team's slug: the value of its option, which is what the switcher
+  // submits and what the team's address ends in.
+  teamSlug(teamName) {
+    return this.teamOption(teamName).getAttribute('value')
+  }
+
+  // With script, choosing a team goes to it, unless it is already the chosen
+  // one; the select has no button to press.
   chooseTeam(teamName) {
     return this.teamSelect.selectByVisibleText(teamName)
   }

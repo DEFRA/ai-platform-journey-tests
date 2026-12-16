@@ -13,6 +13,7 @@ import ServiceNavigation from '#components/service-navigation.component'
 import TeamBar from '#components/team-bar.component'
 import { addClientSecret } from '#support/deployments'
 import { expectPageNotFound } from '#support/page-not-found'
+import { isTeamOverviewPath } from '#support/team-address'
 
 const ENVIRONMENT = process.env.JOURNEY_TEST_ENVIRONMENT || 'infradev'
 const MODEL_SLUG = process.env.JOURNEY_TEST_TEAM_MODEL_SLUG || 'gpt-4o'
@@ -39,26 +40,21 @@ async function createTeam({ name, serviceCode }) {
   })
 }
 
-async function teamSlugFromAddress() {
-  const [, slug] = new URL(await browser.getUrl()).pathname.match(
-    /^\/environments\/([^/]+)/
+// Chooses a team with the select and returns its slug once the portal is on// its overview. With script the choice navigates by itself, so the address is
+// the previous team's until it has; but choosing the team already selected (the
+// one the page opened on) submits nothing, so wait for the chosen team's own
+// address, which is met at once when the person is already there.
+async function chooseTeamAndReadSlug(teamName) {
+  const slug = await TeamsPage.teamSlug(teamName)
+
+  await TeamsPage.chooseTeam(teamName)
+  await browser.waitUntil(
+    async () =>
+      isTeamOverviewPath(new URL(await browser.getUrl()).pathname, slug),
+    { timeoutMsg: `Expected the portal to go to the team ${teamName}` }
   )
 
   return slug
-}
-
-// Chooses a team with the select and returns its slug once the portal has
-// gone to it: with script the choice navigates by itself, so the address is
-// the previous team's until it has.
-async function chooseTeamAndReadSlug(teamName) {
-  const before = await browser.getUrl()
-
-  await TeamsPage.chooseTeam(teamName)
-  await browser.waitUntil(async () => (await browser.getUrl()) !== before, {
-    timeoutMsg: `Expected the portal to go to the team ${teamName}`
-  })
-
-  return teamSlugFromAddress()
 }
 
 // From the chosen environment's page: the overview's own "Add a model" link
