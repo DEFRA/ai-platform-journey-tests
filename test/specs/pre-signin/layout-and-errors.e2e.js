@@ -1,10 +1,8 @@
 import { browser, expect } from '@wdio/globals'
 
 import HomePage from '#page-objects/home.page'
-import ErrorPage from '#page-objects/error.page'
 import Layout from '#components/layout.component'
-
-const SUPPORT_EMAIL = 'AICapabilityAndEnablement@defra.gov.uk'
+import { expectPageNotFound, SUPPORT_EMAIL } from '#support/page-not-found'
 
 // The centre of the service name may differ from the centre of the page by
 // scrollbars and rounding, no more.
@@ -73,15 +71,12 @@ describe('Pre-signin: layout and error pages', () => {
   it('shows Page not found, in words, for an address it does not know', async () => {
     await browser.url('/no-such-page')
 
-    await expect(ErrorPage.pageHeading).toHaveText('Page not found')
-    await expect(await ErrorPage.paragraphs.map((p) => p.getText())).toEqual([
-      'If you typed the web address, check it is correct.',
-      'If you pasted the web address, check you copied the entire address.',
-      'If the web address is correct or you selected a link or button, contact the AI Platform team.'
-    ])
-    await expect(ErrorPage.contactLink).toHaveText(
-      'contact the AI Platform team'
-    )
-    await expect(ErrorPage.contactLink).toHaveHref(`mailto:${SUPPORT_EMAIL}`)
+    await expectPageNotFound()
+  })
+
+  it('shows the same Page not found for a model it does not know', async () => {
+    await browser.url('/models/no-such-model')
+
+    await expectPageNotFound()
   })
 })

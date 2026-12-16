@@ -8,7 +8,11 @@ import EnvironmentPage from '#page-objects/environments/environment.page'
 import DeployModelPage from '#page-objects/environments/deploy-model.page'
 import RequestProgressPage from '#page-objects/environments/request-progress.page'
 import LimitsPage from '#page-objects/environments/limits.page'
+import ClientSecretActionPage from '#page-objects/environments/client-secret-action.page'
 import ServiceNavigation from '#components/service-navigation.component'
+import TeamBar from '#components/team-bar.component'
+import { addClientSecret } from '#support/deployments'
+import { expectPageNotFound } from '#support/page-not-found'
 
 const ENVIRONMENT = process.env.JOURNEY_TEST_ENVIRONMENT || 'infradev'
 const MODEL_SLUG = process.env.JOURNEY_TEST_TEAM_MODEL_SLUG || 'gpt-4o'
@@ -41,6 +45,20 @@ async function teamSlugFromAddress() {
   )
 
   return slug
+}
+
+// Chooses a team with the select and returns its slug once the portal has
+// gone to it: with script the choice navigates by itself, so the address is
+// the previous team's until it has.
+async function chooseTeamAndReadSlug(teamName) {
+  const before = await browser.getUrl()
+
+  await TeamsPage.chooseTeam(teamName)
+  await browser.waitUntil(async () => (await browser.getUrl()) !== before, {
+    timeoutMsg: `Expected the portal to go to the team ${teamName}`
+  })
+
+  return teamSlugFromAddress()
 }
 
 // From the chosen environment's page: the overview's own "Add a model" link
@@ -89,9 +107,7 @@ describe('Post-signin: environments and deployments', function () {
     await expect(browser).toHaveUrl(expect.stringContaining('/environments'))
     await expect(TeamsPage.teamOption(failingTeam.name)).toBeExisting()
 
-    await TeamsPage.chooseTeam(readyTeam.name)
-
-    readySlug = await teamSlugFromAddress()
+    readySlug = await chooseTeamAndReadSlug(readyTeam.name)
     await expect(browser).toHaveUrl(
       expect.stringContaining(`/environments/${readySlug}`)
     )
@@ -148,12 +164,54 @@ describe('Post-signin: environments and deployments', function () {
     })
   })
 
+  // It adds, shows and rotates a client secret, which only the local mock
+  // stack's placeholder issuer makes safe to do.
+  itOnMockStack('shows the team bar on every client secret page', async () => {
+    await addClientSecret(readySlug, 'journey-bar')
+
+    // Each page of the secret's own journey keeps the team the person is in,
+    // with the way to change it (they have more than one team here).
+    async function expectTeamBar() {
+      await expect(TeamBar.root).toBeDisplayed()
+      await expect(TeamBar.teamName).toHaveText(readyTeam.name)
+      await expect(TeamBar.changeTeamLink).toHaveText('Change team')
+    }
+
+    await EnvironmentPage.open(readySlug, ENVIRONMENT)
+    await EnvironmentPage.clientSecretAction('view').click()
+    await expectTeamBar()
+
+    await ClientSecretActionPage.reasonField.setValue('Journey test: team bar')
+    await ClientSecretActionPage.submitButton.click()
+    await expect(ClientSecretActionPage.shownSecret).toBeDisplayed()
+    await expectTeamBar()
+
+    await EnvironmentPage.open(readySlug, ENVIRONMENT)
+    await EnvironmentPage.clientSecretAction('revoke').click()
+    await expectTeamBar()
+
+    await EnvironmentPage.open(readySlug, ENVIRONMENT)
+    await EnvironmentPage.clientSecretAction('rotate').click()
+    await expectTeamBar()
+
+    await ClientSecretActionPage.submitButton.click()
+    await expect(ClientSecretActionPage.pageHeading).toHaveText(
+      'Client secret rotated'
+    )
+    await expectTeamBar()
+  })
+
+  it('shows Page not found for a team that is not the person’s', async () => {
+    await browser.url(`/teams/no-such-team-${stamp}`)
+
+    await expectPageNotFound()
+  })
+
   itOnMockStack(
     'shows a failed change with its reason when the checks fail',
     async () => {
       await TeamsPage.open()
-      await TeamsPage.chooseTeam(failingTeam.name)
-      failingSlug = await teamSlugFromAddress()
+      failingSlug = await chooseTeamAndReadSlug(failingTeam.name)
 
       await deployModel(failingSlug, 'Journey test [mock:checks-failed]')
 
