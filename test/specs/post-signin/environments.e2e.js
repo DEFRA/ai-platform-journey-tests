@@ -21,8 +21,10 @@ const MOCK_STACK = process.env.JOURNEY_TEST_SIGN_IN === 'mock'
 const itOnMockStack = MOCK_STACK ? it : it.skip
 
 // Names must be unique and a team's ID cannot change, so each run makes its own.
-const readyTeam = newTeamNamed('environments ready', 'JTA')
-const failingTeam = newTeamNamed('environments failing', 'JTB')
+// The distinguishing word comes first: a team's slug holds only the first 24
+// letters of its name, and these two calls can share a millisecond's stamp.
+const readyTeam = newTeamNamed('ready environments', 'JTA')
+const failingTeam = newTeamNamed('failing environments', 'JTB')
 
 // From the chosen environment's page: the overview's own "Deploy a model" link
 // names no environment, so the portal would pick its first one.
