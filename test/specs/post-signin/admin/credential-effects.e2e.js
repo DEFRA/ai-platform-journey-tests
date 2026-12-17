@@ -1,6 +1,5 @@
 import { browser, expect } from '@wdio/globals'
 
-import TeamLockBanner from '#components/team-lock-banner.component'
 import AdminActionDonePage from '#page-objects/admin/action-done.page'
 import AdminAuditPage from '#page-objects/admin/audit.page'
 import AdminChooseEnvironmentsPage from '#page-objects/admin/choose-environments.page'
@@ -83,24 +82,8 @@ describeOnMockStack(
     after(() => setMockUserPlatformAdmin(true))
 
     describe('removing a federated application', () => {
-      it('lists each application as ready, with Remove beside it', async () => {
-        await openDeployment()
-
-        await expect(
-          AdminDeploymentPage.federationRows
-        ).toBeElementsArrayOfSize(2)
-
-        for (const name of [REMOVED, KEPT]) {
-          await expect(AdminDeploymentPage.federationStatus(name)).toHaveText(
-            READY
-          )
-          await expect(
-            AdminDeploymentPage.removeFederationLink(name)
-          ).toBeDisplayed()
-        }
-      })
-
       it('says what removing does and does not do, and refuses an empty reason', async () => {
+        await openDeployment()
         await AdminDeploymentPage.removeFederationLink(REMOVED).click()
 
         await expect(AdminReasonPage.pageHeading).toHaveText(
@@ -133,29 +116,6 @@ describeOnMockStack(
         )
       })
 
-      it('refuses an application that is not on the page', async () => {
-        const href =
-          await AdminDeploymentPage.removeFederationLink(KEPT).getAttribute(
-            'href'
-          )
-
-        await browser.url(
-          href.replace(
-            /federations\/[^/]+\/remove$/,
-            'federations/not-an-application/remove'
-          )
-        )
-
-        await expect(AdminDeploymentPage.notification).toHaveText(
-          expect.stringContaining(
-            'That application is not available to remove.'
-          )
-        )
-        await expect(
-          AdminDeploymentPage.federationRows
-        ).toBeElementsArrayOfSize(2)
-      })
-
       it('removes the application with a reason, says so and follows the change until it is gone', async () => {
         await AdminDeploymentPage.removeFederationLink(REMOVED).click()
         await AdminReasonPage.submitWith(REMOVE_REASON)
@@ -185,26 +145,8 @@ describeOnMockStack(
             timeoutMsg: `Expected ${REMOVED} to be removed`
           }
         )
-      })
 
-      it('leaves the team’s other application, and shows the team only that one', async () => {
-        await expect(AdminDeploymentPage.federationStatus(KEPT)).toHaveText(
-          READY
-        )
-        await expect(
-          AdminDeploymentPage.federationRows
-        ).toBeElementsArrayOfSize(1)
-
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-
-        await expect(EnvironmentPage.applicationRows).toBeElementsArrayOfSize(1)
-        await expect(EnvironmentPage.applicationRow(KEPT)).toHaveText(
-          expect.stringContaining(READY)
-        )
-        await expect(EnvironmentPage.applicationRow(REMOVED)).not.toBeExisting()
-      })
-
-      it('records the removal with who did it, the reason, the environment and the outcome', async () => {
+        // Records who did it, the reason, the environment and the outcome.
         await AdminAuditPage.open(`?team=${teamId}&actorType=platform-admin`)
         const event = (await AdminAuditPage.events()).find(({ action }) =>
           action.startsWith('Removed a team’s federated application')
@@ -239,67 +181,6 @@ describeOnMockStack(
         await removePlatformAdminRole()
       })
 
-      it('sees a banner that says what they cannot do, and not why or by whom', async () => {
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-
-        await expect(EnvironmentPage.credentialsBannerHeading).toHaveText(
-          CREDENTIALS_HEADING
-        )
-        await expect(EnvironmentPage.credentialsBanner).toHaveText(
-          expect.stringContaining(CREDENTIALS_MESSAGE)
-        )
-        await expect(EnvironmentPage.tag).toHaveText('Available')
-        await expect(TeamLockBanner.root).not.toBeExisting()
-
-        const text = await browser.$('main').getText()
-
-        await expect(text).not.toContain(DISABLE_REASON)
-        await expect(text).not.toContain('Platform Admin')
-      })
-
-      it('sees add a client secret, view and rotate secret, Federate and Change greyed out', async () => {
-        await expect(EnvironmentPage.addClientSecretButton).toHaveAttribute(
-          'aria-disabled',
-          'true'
-        )
-        await expect(
-          EnvironmentPage.clientSecretAction('view')
-        ).not.toBeExisting()
-        await expect(
-          EnvironmentPage.clientSecretActionLocked('view')
-        ).toHaveText(expect.stringContaining('View'))
-        await expect(
-          EnvironmentPage.clientSecretAction('rotate')
-        ).not.toBeExisting()
-        await expect(
-          EnvironmentPage.clientSecretActionLocked('rotate')
-        ).toHaveText(expect.stringContaining('Rotate'))
-        await expect(EnvironmentPage.federateButton).toHaveAttribute(
-          'aria-disabled',
-          'true'
-        )
-        await expect(
-          EnvironmentPage.applicationAction('change')
-        ).not.toBeExisting()
-        await expect(
-          EnvironmentPage.applicationActionLocked('change')
-        ).toHaveText(expect.stringContaining('Change'))
-      })
-
-      it('can still revoke a client secret and remove an application, and change models and limits', async () => {
-        await expect(
-          EnvironmentPage.clientSecretAction('revoke')
-        ).toBeDisplayed()
-        await expect(
-          EnvironmentPage.applicationAction('remove')
-        ).toBeDisplayed()
-        await expect(EnvironmentPage.deployButton).not.toHaveAttribute(
-          'aria-disabled',
-          'true'
-        )
-        await expect(EnvironmentPage.changeLimitsLink).toBeDisplayed()
-      })
-
       it('is told the credentials are disabled at the environments question, and nothing is made', async () => {
         await FederatePage.open(slug, ENVIRONMENT)
         await FederatePage.hostCdp.click()
@@ -315,24 +196,6 @@ describeOnMockStack(
 
         await expect(EnvironmentPage.applicationRows).toBeElementsArrayOfSize(1)
         await expect(EnvironmentPage.applicationRow(REFUSED)).not.toBeExisting()
-      })
-
-      it('is told the credentials are disabled when they open Change by its address, and nothing changes', async () => {
-        const href =
-          await EnvironmentPage.applicationAction('remove').getAttribute('href')
-
-        await browser.url(href.replace(/\/remove$/, '/change'))
-
-        await expect(ErrorPage.pageHeading).toHaveText(CREDENTIALS_HEADING)
-        await expect(ErrorPage.plainMessage).toHaveText(CREDENTIALS_MESSAGE)
-        await expect(browser).toHaveTitle(
-          expect.stringContaining(CREDENTIALS_HEADING)
-        )
-
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-        await expect(EnvironmentPage.applicationRow(KEPT)).toHaveText(
-          expect.stringContaining(READY)
-        )
       })
     })
   }

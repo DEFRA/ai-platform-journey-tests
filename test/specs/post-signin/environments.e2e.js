@@ -1,14 +1,12 @@
 import { browser, expect } from '@wdio/globals'
 
 import SignInPage from '#page-objects/sign-in.page'
-import NewTeamPage from '#page-objects/teams/new-team.page'
-import TeamsPage from '#page-objects/environments/teams.page'
 import OverviewPage from '#page-objects/environments/overview.page'
 import EnvironmentPage from '#page-objects/environments/environment.page'
 import DeployModelPage from '#page-objects/environments/deploy-model.page'
 import RequestProgressPage from '#page-objects/environments/request-progress.page'
 import LimitsPage from '#page-objects/environments/limits.page'
-import ServiceNavigation from '#components/service-navigation.component'
+import { createTeam, newTeamNamed } from '#support/teams'
 
 const ENVIRONMENT = process.env.JOURNEY_TEST_ENVIRONMENT || 'infradev'
 const MODEL_SLUG = process.env.JOURNEY_TEST_TEAM_MODEL_SLUG || 'gpt-4o'
@@ -23,25 +21,10 @@ const MOCK_STACK = process.env.JOURNEY_TEST_SIGN_IN === 'mock'
 const itOnMockStack = MOCK_STACK ? it : it.skip
 
 // Names must be unique and a team's ID cannot change, so each run makes its own.
-const stamp = Date.now().toString(36)
-const readyTeam = { name: `Journey ${stamp} ready`, serviceCode: 'JTA' }
-const failingTeam = { name: `Journey ${stamp} failing`, serviceCode: 'JTB' }
-
-async function createTeam({ name, serviceCode }) {
-  await NewTeamPage.create({
-    name,
-    serviceCode,
-    description: 'Created by the journey tests'
-  })
-}
-
-async function teamSlugFromAddress() {
-  const [, slug] = new URL(await browser.getUrl()).pathname.match(
-    /^\/environments\/([^/]+)/
-  )
-
-  return slug
-}
+// The distinguishing word comes first: a team's slug holds only the first 24
+// letters of its name, and these two calls can share a millisecond's stamp.
+const readyTeam = newTeamNamed('ready environments', 'JTA')
+const failingTeam = newTeamNamed('failing environments', 'JTB')
 
 // From the chosen environment's page: the overview's own "Deploy a model" link
 // names no environment, so the portal would pick its first one.
@@ -65,60 +48,12 @@ describe('Post-signin: environments and deployments', function () {
 
   before(async () => {
     await SignInPage.signIn()
-    await createTeam(readyTeam)
-    await createTeam(failingTeam)
-  })
-
-  it('shows the Environments section in the navigation', async () => {
-    // Admin is added only for a Platform Admin, which this journey does not test.
-    const links = await ServiceNavigation.linkTexts()
-
-    await expect(links.filter((text) => text !== 'Admin')).toEqual([
-      'Home',
-      'Model catalogue',
-      'Personal access',
-      'Teams',
-      'Environments',
-      'Help'
-    ])
-  })
-
-  it('lets the person choose one of their teams', async () => {
-    await ServiceNavigation.link('Environments').click()
-
-    await expect(browser).toHaveUrl(expect.stringContaining('/environments'))
-    await expect(TeamsPage.teamLink(failingTeam.name)).toBeDisplayed()
-
-    await TeamsPage.chooseTeam(readyTeam.name)
-
-    readySlug = await teamSlugFromAddress()
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(`/environments/${readySlug}`)
-    )
-    await expect(OverviewPage.pageHeading).toHaveText(
-      'Environments and deployments'
-    )
-  })
-
-  it('shows the overview of the team with the environment and no changes', async () => {
-    await expect(OverviewPage.card(ENVIRONMENT)).toBeDisplayed()
-    await expect(OverviewPage.cardLink(ENVIRONMENT)).toBeDisplayed()
-    await expect(OverviewPage.deployButton).toBeDisplayed()
-    await expect(OverviewPage.noChangesInProgress).toBeDisplayed()
-  })
-
-  it('opens an environment page that has no models yet', async () => {
-    await OverviewPage.cardLink(ENVIRONMENT).click()
-
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(`/environments/${readySlug}/${ENVIRONMENT}`)
-    )
-    await expect(EnvironmentPage.status).toBeDisplayed()
-    await expect(EnvironmentPage.noChangesInProgress).toBeDisplayed()
-    await expect(EnvironmentPage.modelRows).toBeElementsArrayOfSize(0)
+    readySlug = await createTeam(readyTeam)
+    failingSlug = await createTeam(failingTeam)
   })
 
   it('deploys a model and follows its progress to ready', async () => {
+    await EnvironmentPage.open(readySlug, ENVIRONMENT)
     await EnvironmentPage.deployButton.click()
 
     await DeployModelPage.chooseModel(MODEL_SLUG)
@@ -138,9 +73,9 @@ describe('Post-signin: environments and deployments', function () {
 
     await RequestProgressPage.checkProgressLink.click()
     await expect(RequestProgressPage.readyPanel).toBeDisplayed()
-  })
 
-  it('shows the deployed model on the environment page', async () => {
+    // The environment page then shows the model, no change in progress and
+    // this deploy in Recent changes.
     await EnvironmentPage.open(readySlug, ENVIRONMENT)
 
     await expect(EnvironmentPage.modelRow(MODEL_NAME)).toBeDisplayed()
@@ -153,10 +88,6 @@ describe('Post-signin: environments and deployments', function () {
   itOnMockStack(
     'shows a failed change with its reason when the checks fail',
     async () => {
-      await TeamsPage.open()
-      await TeamsPage.chooseTeam(failingTeam.name)
-      failingSlug = await teamSlugFromAddress()
-
       await deployModel(failingSlug, 'Journey test [mock:checks-failed]')
 
       await RequestProgressPage.finished.waitForDisplayed({

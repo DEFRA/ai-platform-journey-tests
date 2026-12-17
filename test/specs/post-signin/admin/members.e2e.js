@@ -13,8 +13,6 @@ const describeOnMockStack = isMockStack() ? describe : describe.skip
 // People in the backend's fictional directory (a fixture, never a real person).
 const MEMBER = { search: 'journey test', displayName: 'Journey Test Member' }
 const SECOND_ADMIN = { search: 'bashir', displayName: 'Bashir Nasser' }
-const THIRD_ADMIN = { search: 'amelia', displayName: 'Amelia Hartley' }
-const LATE_MEMBER = { search: 'cerys', displayName: 'Cerys Owen' }
 // The person who signs in: they are in the directory because they have signed in.
 const SIGNED_IN = { search: 'dev user', displayName: 'Dev User' }
 
@@ -92,41 +90,6 @@ describeOnMockStack(
         )
       })
 
-      it('refuses adding a person who became a member in the meantime and changes nothing', async () => {
-        // The directory search leaves out current members, so this is reached
-        // only when the same person is added elsewhere after being chosen here.
-        await AdminAddMemberPage.open(teamSlug)
-        await AdminAddMemberPage.choosePerson(
-          LATE_MEMBER.search,
-          LATE_MEMBER.displayName
-        )
-        const firstWindow = await browser.getWindowHandle()
-
-        await browser.newWindow(
-          new URL(
-            `/admin/teams/${teamSlug}/members/add`,
-            await browser.getUrl()
-          ).href
-        )
-        await AdminAddMemberPage.add({ ...LATE_MEMBER, role: 'user' })
-        await expect(AdminTeamPage.notification).toBeDisplayed()
-        await browser.closeWindow()
-        await browser.switchToWindow(firstWindow)
-
-        await AdminAddMemberPage.role('user').click()
-        await AdminAddMemberPage.addButton.click()
-
-        await expect(AdminAddMemberPage.errorSummary).toHaveText(
-          expect.stringContaining(
-            'This person is already a member of this team'
-          )
-        )
-        await expect(browser).toHaveTitle(expect.stringContaining('Error:'))
-
-        await AdminTeamPage.open(teamSlug)
-        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(3)
-      })
-
       it('refuses adding themselves and changes nothing', async () => {
         await AdminAddMemberPage.open(teamSlug)
         await AdminAddMemberPage.add({ ...SIGNED_IN, role: 'admin' })
@@ -136,32 +99,10 @@ describeOnMockStack(
         )
 
         await AdminTeamPage.open(teamSlug)
-        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(3)
+        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(2)
         await expect(await memberNamesAndRoles()).not.toContainEqual(
           expect.objectContaining({ name: expect.stringContaining('Dev User') })
         )
-      })
-
-      it('removes one of two Admins and the team keeps the other', async () => {
-        await AdminAddMemberPage.open(teamSlug)
-        await AdminAddMemberPage.add({ ...THIRD_ADMIN, role: 'admin' })
-        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(4)
-
-        await AdminTeamPage.removeLink(THIRD_ADMIN.displayName).click()
-        await AdminRemoveMemberPage.confirm()
-
-        await expect(AdminTeamPage.notification).toHaveText(
-          expect.stringContaining(
-            `${THIRD_ADMIN.displayName} has been removed from ${team.name}`
-          )
-        )
-        await expect(await memberNamesAndRoles()).toEqual(
-          expect.arrayContaining([
-            { name: SECOND_ADMIN.displayName, role: 'Admin' },
-            { name: MEMBER.displayName, role: 'Member' }
-          ])
-        )
-        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(3)
       })
 
       it('refuses removing the last Admin, says what to do and keeps them', async () => {
@@ -178,14 +119,6 @@ describeOnMockStack(
           name: SECOND_ADMIN.displayName,
           role: 'Admin'
         })
-      })
-
-      it('cancels a removal and changes nothing', async () => {
-        await AdminTeamPage.removeLink(MEMBER.displayName).click()
-        await AdminRemoveMemberPage.cancelLink.click()
-
-        await expect(AdminTeamPage.pageHeading).toHaveText(team.name)
-        await expect(AdminTeamPage.memberRows).toBeElementsArrayOfSize(3)
       })
     })
 

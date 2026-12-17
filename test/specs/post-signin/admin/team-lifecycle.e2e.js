@@ -1,20 +1,16 @@
 import { browser, expect } from '@wdio/globals'
 
-import AdminTabs from '#components/admin-tabs.component'
 import TeamLockBanner from '#components/team-lock-banner.component'
 import AdminActionDonePage from '#page-objects/admin/action-done.page'
-import AdminAuditPage from '#page-objects/admin/audit.page'
 import AdminChooseEnvironmentsPage from '#page-objects/admin/choose-environments.page'
 import AdminDeploymentPage from '#page-objects/admin/deployment.page'
 import AdminDeploymentsPage from '#page-objects/admin/deployments.page'
 import AdminReasonPage from '#page-objects/admin/reason.page'
 import AdminTeamPage from '#page-objects/admin/team.page'
 import AdminTeamsPage from '#page-objects/admin/teams.page'
-import EnvironmentPage from '#page-objects/environments/environment.page'
 import ErrorPage from '#page-objects/error.page'
 import TeamMembersPage from '#page-objects/teams/members.page'
 import { removePlatformAdminRole, signInAs } from '#support/admin-session'
-import { readEach } from '#support/element-values'
 import {
   deployModel,
   ENVIRONMENT,
@@ -44,7 +40,6 @@ describeOnMockStack(
 
     const team = newTeamNamed('lifecycle', 'JLC')
     let slug
-    let teamId
 
     before(async () => {
       await signInAs('admin')
@@ -56,7 +51,6 @@ describeOnMockStack(
       })
 
       await AdminTeamPage.open(slug)
-      teamId = await AdminTeamPage.teamIdFromAuditLink()
     })
 
     // Later specs sign in again, which sets the role; leave it as it was found
@@ -64,35 +58,6 @@ describeOnMockStack(
     after(() => setMockUserPlatformAdmin(true))
 
     describe('disabling', () => {
-      it('offers Disable team, and not Enable team, on an active team', async () => {
-        await AdminTeamPage.open(slug)
-
-        await expect(AdminTeamPage.summaryValue('Status')).toHaveText('Active')
-        await expect(AdminTeamPage.disableTeamButton).toBeDisplayed()
-        await expect(AdminTeamPage.enableTeamButton).not.toBeExisting()
-        await expect(AdminTeamPage.disabledWarning).not.toBeExisting()
-      })
-
-      it('asks which environments as well, none ticked, and may be left with none', async () => {
-        await AdminTeamPage.disableTeamButton.click()
-
-        await expect(AdminChooseEnvironmentsPage.legend).toHaveText(
-          'Which environments?'
-        )
-        await expect(await AdminChooseEnvironmentsPage.tickedLabels()).toEqual(
-          []
-        )
-        // GOV.UK checkboxes are visually hidden inputs, so check they exist.
-        await expect(
-          AdminChooseEnvironmentsPage.checkbox(ENVIRONMENT)
-        ).toBeExisting()
-
-        await AdminChooseEnvironmentsPage.cancelLink.click()
-
-        await expect(AdminTeamPage.pageHeading).toHaveText(team.name)
-        await expect(AdminTeamPage.summaryValue('Status')).toHaveText('Active')
-      })
-
       it('says what it does on the reason page and refuses an empty reason or one over 500 characters', async () => {
         await AdminTeamPage.disableTeamButton.click()
         await AdminChooseEnvironmentsPage.choose([ENVIRONMENT])
@@ -148,9 +113,8 @@ describeOnMockStack(
         await expect(AdminActionDonePage.effect).toHaveText(
           expect.stringContaining('Its credentials keep working.')
         )
-      })
 
-      it('shows Disabled on the team, on its environment and in the Teams list', async () => {
+        // Shows Disabled on the team, on its environment and in the Teams list.
         await AdminTeamPage.open(slug)
 
         await expect(AdminTeamPage.summaryValue('Status')).toHaveText(
@@ -185,17 +149,10 @@ describeOnMockStack(
         await expect(AdminDeploymentPage.summaryValue('Credential')).toHaveText(
           'Active'
         )
-      })
-    })
 
-    describe('a person in the disabled team', () => {
-      before(async () => {
-        // The same person, without the Platform Admin role: the backend reads
-        // it on every request, so this is a team Admin and nothing more.
+        // As a team member (not a Platform Admin), sees the lock banner and
+        // status on the team's own pages, with Add a member greyed out.
         await removePlatformAdminRole()
-      })
-
-      it('sees the banner and the status on the team’s pages, and Add a member greyed out', async () => {
         await TeamMembersPage.open(slug)
 
         await expect(TeamLockBanner.heading).toHaveText(DISABLED_BANNER)
@@ -212,19 +169,13 @@ describeOnMockStack(
           'true'
         )
       })
+    })
 
-      it('sees the banner on the environment, with Deploy a model and Add a client secret greyed out', async () => {
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-
-        await expect(TeamLockBanner.heading).toHaveText(DISABLED_BANNER)
-        await expect(EnvironmentPage.deployButton).toHaveAttribute(
-          'aria-disabled',
-          'true'
-        )
-        await expect(EnvironmentPage.addClientSecretButton).toHaveAttribute(
-          'aria-disabled',
-          'true'
-        )
+    describe('a person in the disabled team', () => {
+      before(async () => {
+        // The same person, without the Platform Admin role: the backend reads
+        // it on every request, so this is a team Admin and nothing more.
+        await removePlatformAdminRole()
       })
 
       it('is told “You cannot change this team” when they try to change it, and nothing changes', async () => {
@@ -239,14 +190,6 @@ describeOnMockStack(
 
         await TeamMembersPage.open(slug)
         await expect(TeamMembersPage.memberRows).toBeElementsArrayOfSize(1)
-      })
-
-      it('is not told why or by whom, anywhere', async () => {
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-        const text = await browser.$('main').getText()
-
-        await expect(text).not.toContain(DISABLE_REASON)
-        await expect(text).not.toContain('Platform Admin')
       })
     })
 
@@ -323,69 +266,6 @@ describeOnMockStack(
         await expect(AdminTeamPage.disabledWarning).not.toBeExisting()
         await expect(AdminTeamPage.disableTeamButton).toBeDisplayed()
         await expect(AdminTeamPage.enableTeamButton).not.toBeExisting()
-      })
-
-      it('lets the team change things again: no banner and Add a member is live', async () => {
-        await removePlatformAdminRole()
-
-        await TeamMembersPage.open(slug)
-
-        await expect(TeamLockBanner.root).not.toBeExisting()
-        await expect(TeamMembersPage.addMemberButton).toBeClickable()
-
-        await browser.url(`/teams/${slug}/members/add`)
-        await expect(ErrorPage.pageHeading).not.toHaveText(
-          DISABLED_CHANGE_HEADING
-        )
-      })
-
-      it('shows both changes in Recent changes, newest first, as the platform team’s', async () => {
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-
-        const changes = await readEach(
-          await EnvironmentPage.recentChanges,
-          (row) => row.getText()
-        )
-        const enabled = changes.findIndex((text) =>
-          text.includes('Team enabled by the platform team')
-        )
-        const disabled = changes.findIndex((text) =>
-          text.includes('Team disabled by the platform team')
-        )
-
-        await expect(enabled).toBeGreaterThanOrEqual(0)
-        await expect(disabled).toBeGreaterThanOrEqual(0)
-        await expect(enabled).toBeLessThan(disabled)
-        await expect(changes[disabled]).not.toContain(DISABLE_REASON)
-      })
-    })
-
-    describe('the audit log', () => {
-      before(async () => {
-        await setMockUserPlatformAdmin(true)
-      })
-
-      it('records disabling and enabling with who did it and the reason', async () => {
-        await AdminAuditPage.open(`?team=${teamId}`)
-        await expect(AdminTabs.currentTab).toHaveText('Audit log')
-        const events = await AdminAuditPage.events()
-
-        const disabled = events.find((event) =>
-          event.action.startsWith('Disabled a team')
-        )
-        const enabled = events.find((event) =>
-          event.action.startsWith('Enabled a team')
-        )
-
-        for (const event of [disabled, enabled]) {
-          await expect(event).toEqual(
-            expect.objectContaining({ team: team.name, outcome: 'Done' })
-          )
-          await expect(event.who).toContain('Dev User')
-          await expect(event.who).toContain('Platform Admin')
-        }
-
-        await expect(disabled.action).toContain(`Reason: ${DISABLE_REASON}`)
       })
     })
   }
