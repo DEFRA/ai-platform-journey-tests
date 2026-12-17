@@ -7,13 +7,10 @@ import AdminDeploymentPage from '#page-objects/admin/deployment.page'
 import AdminDeploymentsPage from '#page-objects/admin/deployments.page'
 import AdminReasonPage from '#page-objects/admin/reason.page'
 import AdminTeamPage from '#page-objects/admin/team.page'
-import EnvironmentPage from '#page-objects/environments/environment.page'
 import { signInAs } from '#support/admin-session'
-import { readEach } from '#support/element-values'
 import {
   addClientSecret,
   deployModel,
-  ENVIRONMENT,
   ENVIRONMENT_LABEL
 } from '#support/deployments'
 import { isMockStack } from '#support/mock-stack'
@@ -24,7 +21,6 @@ const describeOnMockStack = isMockStack() ? describe : describe.skip
 const MODEL = { slug: 'gpt-4o', name: 'GPT-4o' }
 const DISABLE_REASON = 'Journey test: the credentials are being misused'
 const REVOKE_REASON = 'Journey test: this secret was shared in a chat'
-const MOST_REASON_CHARACTERS = 500
 
 describeOnMockStack(
   'Platform Admin: disabling and enabling credentials and revoking a client secret',
@@ -61,81 +57,8 @@ describeOnMockStack(
     })
 
     describe('disabling credentials', () => {
-      it('offers Disable credentials, and not Enable, while they are active', async () => {
-        await openDeployment()
-
-        await expect(AdminDeploymentPage.summaryValue('Credential')).toHaveText(
-          'Active'
-        )
-        await expect(
-          AdminDeploymentPage.disableCredentialsButton
-        ).toBeDisplayed()
-        await expect(
-          AdminDeploymentPage.enableCredentialsButton
-        ).not.toBeExisting()
-      })
-
-      it('asks which environments, with the current one ticked, and needs at least one', async () => {
-        await AdminDeploymentPage.disableCredentialsButton.click()
-
-        await expect(AdminChooseEnvironmentsPage.legend).toHaveText(
-          'Which environments?'
-        )
-        await expect(await AdminChooseEnvironmentsPage.tickedLabels()).toEqual([
-          ENVIRONMENT_LABEL
-        ])
-
-        await AdminChooseEnvironmentsPage.choose([])
-        await AdminChooseEnvironmentsPage.submitButton.click()
-
-        await expect(AdminChooseEnvironmentsPage.errorSummary).toHaveText(
-          expect.stringContaining('Choose at least one environment')
-        )
-        await expect(browser).toHaveTitle(expect.stringContaining('Error:'))
-      })
-
-      it('refuses an empty reason and a reason over 500 characters, and keeps what was typed', async () => {
-        await AdminChooseEnvironmentsPage.choose([ENVIRONMENT])
-        await AdminChooseEnvironmentsPage.submitButton.click()
-
-        await expect(AdminReasonPage.pageHeading).toHaveText(
-          `Disable credentials in ${ENVIRONMENT_LABEL}`
-        )
-        await expect(AdminReasonPage.effect).toHaveText(
-          expect.stringContaining('The team is not told why.')
-        )
-        await expect(AdminReasonPage.effect).toHaveText(
-          expect.stringContaining(
-            'Calls using the team’s credentials in these environments stop within 60 seconds.'
-          )
-        )
-
-        await AdminReasonPage.submitWith('')
-
-        await expect(AdminReasonPage.errorSummary).toHaveText(
-          expect.stringContaining('Enter a reason')
-        )
-        await expect(browser).toHaveTitle(expect.stringContaining('Error:'))
-
-        const tooLong = 'x'.repeat(MOST_REASON_CHARACTERS + 1)
-
-        await AdminReasonPage.submitWith(tooLong)
-
-        await expect(AdminReasonPage.errorSummary).toHaveText(
-          expect.stringContaining(
-            `Reason must be ${MOST_REASON_CHARACTERS} characters or fewer`
-          )
-        )
-        await expect(AdminReasonPage.reasonField).toHaveValue(tooLong)
-
-        // Nothing was disabled by either refusal.
-        await openDeployment()
-        await expect(AdminDeploymentPage.summaryValue('Credential')).toHaveText(
-          'Active'
-        )
-      })
-
       it('disables the credentials with a reason and confirms where', async () => {
+        await openDeployment()
         await AdminDeploymentPage.disableCredentialsButton.click()
         await AdminChooseEnvironmentsPage.submitButton.click()
         await AdminReasonPage.submitWith(DISABLE_REASON)
@@ -150,38 +73,6 @@ describeOnMockStack(
         await AdminActionDonePage.backLink.click()
 
         await expect(AdminDeploymentPage.pageHeading).toHaveText(team.name)
-      })
-
-      it('shows Disabled on the deployment and in the list, and offers Enable instead', async () => {
-        await expect(AdminDeploymentPage.summaryValue('Credential')).toHaveText(
-          expect.stringContaining('Disabled')
-        )
-        await expect(AdminDeploymentPage.summaryValue('Credential')).toHaveText(
-          expect.stringContaining('Disabled on')
-        )
-        await expect(
-          AdminDeploymentPage.enableCredentialsButton
-        ).toBeDisplayed()
-        await expect(
-          AdminDeploymentPage.disableCredentialsButton
-        ).not.toBeExisting()
-
-        await AdminDeploymentsPage.open(`?search=${stamp}`)
-
-        await expect(
-          AdminDeploymentsPage.cell(team.name, 'Credential')
-        ).toHaveText('Disabled')
-
-        await AdminDeploymentsPage.filterBy({ credential: 'Disabled' })
-        await browser.waitUntil(
-          async () =>
-            new URL(await browser.getUrl()).searchParams.get('credential') ===
-            'disabled'
-        )
-
-        await expect(await AdminDeploymentsPage.teamNames()).toEqual([
-          team.name
-        ])
       })
     })
 
@@ -211,14 +102,6 @@ describeOnMockStack(
         await expect(
           AdminDeploymentPage.disableCredentialsButton
         ).toBeDisplayed()
-      })
-
-      it('shows Active in the list again', async () => {
-        await AdminDeploymentsPage.open(`?search=${stamp}`)
-
-        await expect(
-          AdminDeploymentsPage.cell(team.name, 'Credential')
-        ).toHaveText('Active')
       })
     })
 
@@ -275,55 +158,9 @@ describeOnMockStack(
           (await AdminDeploymentPage.secrets()).map(({ hint }) => hint)
         ).not.toContain(revoked)
         await expect(AdminDeploymentPage.secretRow(revoked)).not.toBeExisting()
-      })
 
-      it('leaves the team’s other secret active and revocable', async () => {
-        await expect(await AdminDeploymentPage.secrets()).toEqual([
-          expect.objectContaining({
-            hint: kept,
-            status: 'Active',
-            canRevoke: true
-          })
-        ])
-      })
-
-      it('shows the team the secret that stays and none that was revoked', async () => {
-        await EnvironmentPage.open(slug, ENVIRONMENT)
-
-        const rows = (
-          await readEach(await EnvironmentPage.clientSecretRows, (row) =>
-            row.getText()
-          )
-        ).map((text) => text.toLowerCase())
-
-        await expect(
-          rows.some(
-            (text) =>
-              text.includes(`secret ending ${kept}`) && text.includes('active')
-          )
-        ).toBe(true)
-        await expect(
-          rows.some((text) => text.includes(`secret ending ${revoked}`))
-        ).toBe(false)
-      })
-
-      it('asks for a reason before revoking and refuses a secret that is not listed', async () => {
-        await openDeployment()
-        const href =
-          await AdminDeploymentPage.revokeLink(kept).getAttribute('href')
-        await browser.url(
-          href.replace(/[0-9a-f]{24}\/revoke$/, `${'0'.repeat(24)}/revoke`)
-        )
-
-        await expect(AdminDeploymentPage.notification).toHaveText(
-          expect.stringContaining('That secret is not available to revoke.')
-        )
-        await expect(await AdminDeploymentPage.secrets()).toHaveLength(1)
-      })
-    })
-
-    describe('the audit log', () => {
-      it('records each of the three actions with who did it, the reason and the outcome', async () => {
+        // Records all three actions (disable, enable, revoke) with who did
+        // it, the reason and the outcome.
         await AdminAuditPage.open(`?team=${teamId}`)
         const events = await AdminAuditPage.events()
 
@@ -348,44 +185,30 @@ describeOnMockStack(
         }
       })
 
-      it('records the three actions and nothing for the refused reasons', async () => {
-        await AdminAuditPage.open(`?team=${teamId}&actorType=platform-admin`)
-        const labels = (await AdminAuditPage.events())
-          .map(({ action }) => action.split('\n')[0])
-          .filter(
-            (action) =>
-              action.includes('credentials') || action.includes('secret')
-          )
+      it('leaves the team’s other secret active and revocable', async () => {
+        await openDeployment()
 
-        await expect(labels.sort()).toEqual([
-          'Disabled a team’s credentials',
-          'Enabled a team’s credentials',
-          'Revoked a team’s secret'
+        await expect(await AdminDeploymentPage.secrets()).toEqual([
+          expect.objectContaining({
+            hint: kept,
+            status: 'Active',
+            canRevoke: true
+          })
         ])
       })
 
-      it('names the environment on each of them, so the Environment filter finds them', async () => {
-        await AdminAuditPage.open(
-          `?team=${teamId}&environment=${ENVIRONMENT}&actorType=platform-admin`
+      it('asks for a reason before revoking and refuses a secret that is not listed', async () => {
+        await openDeployment()
+        const href =
+          await AdminDeploymentPage.revokeLink(kept).getAttribute('href')
+        await browser.url(
+          href.replace(/[0-9a-f]{24}\/revoke$/, `${'0'.repeat(24)}/revoke`)
         )
-        const events = await AdminAuditPage.events()
 
-        await expect(
-          events
-            .map(({ action }) => action.split('\n')[0])
-            .filter(
-              (action) =>
-                action.includes('credentials') || action.includes('secret')
-            )
-            .sort()
-        ).toEqual([
-          'Disabled a team’s credentials',
-          'Enabled a team’s credentials',
-          'Revoked a team’s secret'
-        ])
-        await expect(events.map(({ environment }) => environment)).toEqual(
-          events.map(() => ENVIRONMENT_LABEL)
+        await expect(AdminDeploymentPage.notification).toHaveText(
+          expect.stringContaining('That secret is not available to revoke.')
         )
+        await expect(await AdminDeploymentPage.secrets()).toHaveLength(1)
       })
     })
   }

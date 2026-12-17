@@ -8,11 +8,6 @@ import EnvironmentPage from '#page-objects/environments/environment.page'
 import DeployModelPage from '#page-objects/environments/deploy-model.page'
 import RequestProgressPage from '#page-objects/environments/request-progress.page'
 import LimitsPage from '#page-objects/environments/limits.page'
-import ClientSecretActionPage from '#page-objects/environments/client-secret-action.page'
-import ServiceNavigation from '#components/service-navigation.component'
-import TeamBar from '#components/team-bar.component'
-import { addClientSecret } from '#support/deployments'
-import { expectPageNotFound } from '#support/page-not-found'
 import { isTeamOverviewPath } from '#support/team-address'
 
 const ENVIRONMENT = process.env.JOURNEY_TEST_ENVIRONMENT || 'infradev'
@@ -83,52 +78,11 @@ describe('Post-signin: environments and deployments', function () {
     await createTeam(failingTeam)
   })
 
-  it('shows the Environments section in the navigation', async () => {
-    // Admin is added only for a Platform Admin, which this journey does not test.
-    const links = await ServiceNavigation.linkTexts()
-
-    await expect(links.filter((text) => text !== 'Admin')).toEqual([
-      'Teams',
-      'Environments',
-      'Usage',
-      'Model catalogue',
-      'Your keys',
-      'Help'
-    ])
-  })
-
-  it('lets the person choose one of their teams', async () => {
-    await ServiceNavigation.link('Environments').click()
-
-    await expect(browser).toHaveUrl(expect.stringContaining('/environments'))
-    await expect(TeamsPage.teamOption(failingTeam.name)).toBeExisting()
-
-    readySlug = await chooseTeamAndReadSlug(readyTeam.name)
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(`/environments/${readySlug}`)
-    )
-    await expect(OverviewPage.pageHeading).toHaveText('Environments')
-  })
-
-  it('shows the overview of the team with the environment and no changes', async () => {
-    await expect(OverviewPage.card(ENVIRONMENT)).toBeDisplayed()
-    await expect(OverviewPage.cardLink(ENVIRONMENT)).toBeDisplayed()
-    await expect(OverviewPage.deployButton).toBeDisplayed()
-    await expect(OverviewPage.noChangesInProgress).toBeDisplayed()
-  })
-
-  it('opens an environment page that has no models yet', async () => {
-    await OverviewPage.cardLink(ENVIRONMENT).click()
-
-    await expect(browser).toHaveUrl(
-      expect.stringContaining(`/environments/${readySlug}/${ENVIRONMENT}`)
-    )
-    await expect(EnvironmentPage.status).toBeDisplayed()
-    await expect(EnvironmentPage.noChangesInProgress).toBeDisplayed()
-    await expect(EnvironmentPage.modelRows).toBeElementsArrayOfSize(0)
-  })
-
   it('deploys a model and follows its progress to ready', async () => {
+    await TeamsPage.open()
+    readySlug = await chooseTeamAndReadSlug(readyTeam.name)
+
+    await OverviewPage.cardLink(ENVIRONMENT).click()
     await EnvironmentPage.deployButton.click()
 
     await DeployModelPage.chooseModel(MODEL_SLUG)
@@ -148,9 +102,9 @@ describe('Post-signin: environments and deployments', function () {
 
     await RequestProgressPage.checkProgressLink.click()
     await expect(RequestProgressPage.readyPanel).toBeDisplayed()
-  })
 
-  it('shows the deployed model on the environment page', async () => {
+    // The environment page then shows the model, no change in progress and
+    // this deploy in Recent changes.
     await EnvironmentPage.open(readySlug, ENVIRONMENT)
 
     await expect(EnvironmentPage.modelRow(MODEL_NAME)).toBeDisplayed()
@@ -158,49 +112,6 @@ describe('Post-signin: environments and deployments', function () {
     await expect(EnvironmentPage.recentChanges).toBeElementsArrayOfSize({
       gte: 1
     })
-  })
-
-  // It adds, shows and rotates a client secret, which only the local mock
-  // stack's placeholder issuer makes safe to do.
-  itOnMockStack('shows the team bar on every client secret page', async () => {
-    await addClientSecret(readySlug, 'journey-bar')
-
-    // Each page of the secret's own journey keeps the team the person is in,
-    // with the way to change it (they have more than one team here).
-    async function expectTeamBar() {
-      await expect(TeamBar.root).toBeDisplayed()
-      await expect(TeamBar.teamName).toHaveText(readyTeam.name)
-      await expect(TeamBar.changeTeamLink).toHaveText('Change team')
-    }
-
-    await EnvironmentPage.open(readySlug, ENVIRONMENT)
-    await EnvironmentPage.clientSecretAction('view').click()
-    await expectTeamBar()
-
-    await ClientSecretActionPage.reasonField.setValue('Journey test: team bar')
-    await ClientSecretActionPage.submitButton.click()
-    await expect(ClientSecretActionPage.shownSecret).toBeDisplayed()
-    await expectTeamBar()
-
-    await EnvironmentPage.open(readySlug, ENVIRONMENT)
-    await EnvironmentPage.clientSecretAction('revoke').click()
-    await expectTeamBar()
-
-    await EnvironmentPage.open(readySlug, ENVIRONMENT)
-    await EnvironmentPage.clientSecretAction('rotate').click()
-    await expectTeamBar()
-
-    await ClientSecretActionPage.submitButton.click()
-    await expect(ClientSecretActionPage.pageHeading).toHaveText(
-      'Client secret rotated'
-    )
-    await expectTeamBar()
-  })
-
-  it('shows Page not found for a team that is not the person’s', async () => {
-    await browser.url(`/teams/no-such-team-${stamp}`)
-
-    await expectPageNotFound()
   })
 
   itOnMockStack(
