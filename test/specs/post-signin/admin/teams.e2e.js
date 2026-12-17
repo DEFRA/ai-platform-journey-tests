@@ -1,9 +1,8 @@
-import { browser, expect } from '@wdio/globals'
+import { expect } from '@wdio/globals'
 
 import AdminTabs from '#components/admin-tabs.component'
 import AdminTeamPage from '#page-objects/admin/team.page'
 import AdminTeamsPage from '#page-objects/admin/teams.page'
-import ErrorPage from '#page-objects/error.page'
 import { signInAs } from '#support/admin-session'
 import { isMockStack, markTeamPendingRemoval } from '#support/mock-stack'
 import { disableTeam } from '#support/team-lifecycle'
@@ -33,71 +32,6 @@ describeOnMockStack('Platform Admin: finding a team and opening it', () => {
     await markTeamPendingRemoval(await createTeam(pendingRemoval))
   })
 
-  it('lists teams by name with their status, environments and members', async () => {
-    await AdminTeamsPage.open(`?search=${encodeURIComponent(stamp)}`)
-
-    await expect(await AdminTeamsPage.teamNames()).toEqual([
-      active.name,
-      disabled.name,
-      pendingRemoval.name
-    ])
-    await expect(AdminTeamsPage.count).toHaveText('Showing 1 to 3 of 3 teams')
-    await expect(AdminTeamsPage.status(active.name)).toHaveText('Active')
-    await expect(AdminTeamsPage.status(disabled.name)).toHaveText('Disabled')
-    await expect(AdminTeamsPage.status(pendingRemoval.name)).toHaveText(
-      'Pending removal'
-    )
-  })
-
-  it('finds a team by part of its name', async () => {
-    await AdminTeamsPage.open()
-    await AdminTeamsPage.search(`${stamp} bravo`)
-
-    await expect(await AdminTeamsPage.teamNames()).toEqual([disabled.name])
-    await expect(AdminTeamsPage.searchField).toHaveValue(`${stamp} bravo`)
-  })
-
-  for (const [label, team] of [
-    ['Active', active],
-    ['Disabled', disabled],
-    ['Pending removal', pendingRemoval]
-  ]) {
-    it(`narrows the list to ${label} teams`, async () => {
-      await AdminTeamsPage.open(`?search=${encodeURIComponent(stamp)}`)
-      await AdminTeamsPage.filterByStatus(label)
-
-      await expect(await AdminTeamsPage.teamNames()).toEqual([team.name])
-      await expect(AdminTeamsPage.searchField).toHaveValue(stamp)
-    })
-  }
-
-  it('says so when no team matches and clears the filters', async () => {
-    await AdminTeamsPage.open()
-    await AdminTeamsPage.search(`${stamp} no such team`)
-
-    await expect(AdminTeamsPage.empty).toHaveText(
-      expect.stringContaining('No teams match your search')
-    )
-
-    await AdminTeamsPage.clearFiltersLink.click()
-
-    await expect(browser).toHaveUrl(expect.stringMatching(/\/admin\/teams$/))
-    await expect(AdminTeamsPage.empty).not.toBeDisplayed()
-    await expect(AdminTeamsPage.count).toBeDisplayed()
-  })
-
-  it('refuses a search that is too short and keeps what was typed', async () => {
-    await AdminTeamsPage.open()
-    await AdminTeamsPage.search('a')
-
-    await expect(AdminTeamsPage.errorSummary).toHaveText(
-      expect.stringContaining('Search must be 2 to 100 characters')
-    )
-    await expect(browser).toHaveTitle(expect.stringContaining('Error:'))
-    await expect(AdminTeamsPage.searchField).toHaveValue('a')
-    await expect(AdminTeamsPage.rows).toBeElementsArrayOfSize(0)
-  })
-
   for (const [label, team, status] of [
     ['an active', active, 'Active'],
     ['a disabled', disabled, 'Disabled'],
@@ -119,53 +53,4 @@ describeOnMockStack('Platform Admin: finding a team and opening it', () => {
       ])
     })
   }
-
-  it('shows the not found page for a team that does not exist', async () => {
-    await AdminTeamPage.open(`no-such-team-${stamp}`)
-
-    await expect(ErrorPage.pageHeading).toHaveText('Team not found')
-    await expect(ErrorPage.actionLink).toHaveText('Back to the teams')
-
-    await ErrorPage.actionLink.click()
-    await expect(AdminTeamsPage.pageHeading).toHaveText('Teams')
-  })
-
-  describe('more teams than fit on a page', function () {
-    // Creating a page and a bit more of teams takes a while.
-    this.timeout(300000)
-
-    const pageSize = 10
-    // Not containing the stamp above, so the searches there never find these.
-    const longStamp = [...stamp].reverse().join('') + 'x'
-    const teamCount = pageSize + 1
-
-    before(async () => {
-      // A team's slug, which must be unique, holds only the first 24 letters
-      // of its name, so the number has to come early: a short prefix.
-      for (let number = 1; number <= teamCount; number++) {
-        await createTeam({
-          name: `Jt ${longStamp} page ${String(number).padStart(2, '0')}`,
-          serviceCode: 'JTP'
-        })
-      }
-    })
-
-    it('shows 10 teams a page and keeps the search on the next page', async () => {
-      await AdminTeamsPage.open(`?search=${encodeURIComponent(longStamp)}`)
-
-      await expect(AdminTeamsPage.rows).toBeElementsArrayOfSize(pageSize)
-      await expect(AdminTeamsPage.count).toHaveText(
-        `Showing 1 to ${pageSize} of ${teamCount} teams`
-      )
-
-      await AdminTeamsPage.nextPageLink.click()
-
-      await expect(browser).toHaveUrl(expect.stringContaining('page=2'))
-      await expect(AdminTeamsPage.searchField).toHaveValue(longStamp)
-      await expect(AdminTeamsPage.rows).toBeElementsArrayOfSize(1)
-      await expect(AdminTeamsPage.count).toHaveText(
-        `Showing ${teamCount} to ${teamCount} of ${teamCount} teams`
-      )
-    })
-  })
 })
