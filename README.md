@@ -75,9 +75,8 @@ and changes limits, so the backend must offer a team model in `JOURNEY_TEST_ENVI
 `JOURNEY_TEST_TEAM_MODEL_NAME`, default `GPT-4o`). The `[mock:...]` markers only work with
 `TENANT_ORCHESTRATOR=mock`, so that test only runs with `JOURNEY_TEST_SIGN_IN=mock` (the local stack).
 
-`credential-flow.e2e.js` checks that Personal access shows the renewal cap the backend holds. Set
-`JOURNEY_TEST_RENEWAL_CAP` to the environment's `RESEARCH_RENEWAL_CAP` (default `3`, the backend's
-default), so a hard-coded or stale value in the frontend fails the test.
+`credential-flow.e2e.js` (Post-signin: research tier credential flow) signs in, requests a shared
+credential and reveals the key once.
 
 ### B28 team-request journeys
 
@@ -112,17 +111,13 @@ in (a deployed environment, or the frontend's `dev:mock-oidc` provider).
 
 ### Platform Admin journeys (`test/specs/post-signin/admin/`)
 
-`access`, `teams`, `members`, `audit` and `no-script` cover the Admin area: who can use it, finding and opening a
-team, adding and removing members, the audit log, and the search forms with script switched off. `deployments`,
-`credentials` and `team-lifecycle` cover the Team deployments tab (the list with its environment tabs and filters, a
-deployment's health, Reconcile and Retry), Disable and Enable credentials, revoking one client secret, and Disable
-team and Enable team with what a team member then sees, each with the audit rows it leaves. `platform-deploy` covers
-the Platform deployments tab: the release each environment runs, choosing a release (prefilled with the current one,
-Show more releases), upgrading Infradev and following it to Deployed, Deploy off while one is open, a rollback that
-needs a reason, a deployment the checks refuse (no Try again), and who is refused. It needs the backend's mock
-orchestrator, whose fixture serves Infradev on v0.14.0 and ten releases, and it forgets the platform deployments
-earlier runs made (`clearPlatformDeployments`, only the `platform` pin operations in the local MongoDB). They run only with
-`JOURNEY_TEST_SIGN_IN=mock` (otherwise they are skipped) because they set up what the portal pages cannot:
+`access`, `teams`, `members` and `audit` cover the Admin area: who can use it (refused without the
+role), finding and opening a team, adding and removing members, and one audit log row showing every
+column. `deployments`, `credentials` and `team-lifecycle` cover a deployment's health, Reconcile and
+Retry, Disable and Enable credentials, revoking one client secret, and Disable team and Enable team
+with what a team member then sees, each with the audit rows it leaves. They run only with
+`JOURNEY_TEST_SIGN_IN=mock` (otherwise they are skipped) because they set up what the portal pages
+cannot:
 
 - The mock signs in one person, so "a person who is not a Platform Admin" is that same person with the
   `platform-admin` role taken away. The harness (`test/support/mock-stack.js`) adds or removes the role
@@ -149,7 +144,6 @@ earlier runs made (`clearPlatformDeployments`, only the `platform` pin operation
 - The backend must trust the mock provider (`PORTAL_AUTH_MOCK_ISSUER_URL`). The backend's compose file
   leaves it empty unless you set it, so set it before `docker compose up`, or run the backend with Node
   against the same MongoDB.
-- `JOURNEY_TEST_AUDIT_RETENTION_DAYS` is the backend's `AUDIT_RETENTION_DAYS` (default `30`).
 - To run beside another stack on port 3000, start the mock provider with `MOCK_OIDC_PORT` and
   `MOCK_OIDC_REDIRECT_URI` (and `MOCK_OIDC_POST_LOGOUT_REDIRECT_URI`) for your frontend's port, the
   frontend with `APP_BASE_URL` and `OIDC_MOCK_ISSUER_URL`, the backend with the same
