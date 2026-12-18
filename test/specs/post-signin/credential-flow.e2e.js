@@ -14,7 +14,7 @@ describe('Post-signin: research tier credential flow', () => {
   it('signs in, requests a shared credential and reveals the key once', async () => {
     await SignInPage.signIn()
 
-    await expect(ServiceNavigation.link('Personal access')).toBeDisplayed()
+    await expect(ServiceNavigation.link('Your keys')).toBeDisplayed()
     await expect(ServiceNavigation.link('Environments')).toBeDisplayed()
 
     await AccessTypePage.open(MODEL_SLUG)

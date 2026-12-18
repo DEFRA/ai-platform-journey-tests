@@ -4,8 +4,9 @@ import { readEach } from '#support/element-values'
 
 // "Check your answers": one summary, and one button, for every model chosen.
 class CheckRequestPage extends Page {
+  // "Add model" for one model, "Add models" for several: both start the same.
   get requestAccessButton() {
-    return $('button*=Request access')
+    return $('button*=Add model')
   }
 
   get summaryValues() {

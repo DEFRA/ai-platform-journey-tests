@@ -33,13 +33,13 @@ const DISABLE_REASON = 'Journey test: the credentials are being misused'
 const READY = 'Ready to use'
 const CREDENTIALS_HEADING = 'Credentials are disabled'
 const CREDENTIALS_MESSAGE =
-  'Your team’s credentials are disabled here. You cannot add, view or rotate a client secret, or create or change a passwordless credential. You can still revoke a client secret and remove an application.'
+  'Your team’s credentials are disabled here. You cannot add, view or rotate a client secret, or connect or change an application. You can still revoke a client secret and remove an application.'
 
 describeOnMockStack(
   'Platform Admin: removing a federated application, and a team whose credentials are disabled',
   function () {
     // The set up deploys a model (about twenty seconds), adds a client secret
-    // and makes two passwordless credentials, each of which the mock
+    // and makes two connected applications, each of which the mock
     // orchestrator finishes in about as long.
     this.timeout(Math.max(this.timeout(), 600000))
 

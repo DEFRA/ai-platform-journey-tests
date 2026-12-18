@@ -1,7 +1,7 @@
 import { $ } from '@wdio/globals'
 import { Page } from '#page-objects/page'
 
-// "Deploy a model" from an environment page: the team and environment are
+// "Add a model" from an environment page: the team and environment are
 // already chosen, so the journey asks for the models, what they are for, then
 // check your answers.
 class DeployModelPage extends Page {
@@ -21,8 +21,9 @@ class DeployModelPage extends Page {
     return $('button*=Continue')
   }
 
+  // "Add model" for one model, "Add models" for several: both start the same.
   get requestAccessButton() {
-    return $('button*=Request access')
+    return $('button*=Add model')
   }
 
   async chooseModel(modelSlug) {

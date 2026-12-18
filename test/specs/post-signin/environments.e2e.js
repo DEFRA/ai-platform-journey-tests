@@ -1,12 +1,14 @@
 import { browser, expect } from '@wdio/globals'
 
 import SignInPage from '#page-objects/sign-in.page'
+import NewTeamPage from '#page-objects/teams/new-team.page'
+import TeamsPage from '#page-objects/environments/teams.page'
 import OverviewPage from '#page-objects/environments/overview.page'
 import EnvironmentPage from '#page-objects/environments/environment.page'
 import DeployModelPage from '#page-objects/environments/deploy-model.page'
 import RequestProgressPage from '#page-objects/environments/request-progress.page'
 import LimitsPage from '#page-objects/environments/limits.page'
-import { createTeam, newTeamNamed } from '#support/teams'
+import { isTeamOverviewPath } from '#support/team-address'
 
 const ENVIRONMENT = process.env.JOURNEY_TEST_ENVIRONMENT || 'infradev'
 const MODEL_SLUG = process.env.JOURNEY_TEST_TEAM_MODEL_SLUG || 'gpt-4o'
@@ -21,12 +23,36 @@ const MOCK_STACK = process.env.JOURNEY_TEST_SIGN_IN === 'mock'
 const itOnMockStack = MOCK_STACK ? it : it.skip
 
 // Names must be unique and a team's ID cannot change, so each run makes its own.
-// The distinguishing word comes first: a team's slug holds only the first 24
-// letters of its name, and these two calls can share a millisecond's stamp.
-const readyTeam = newTeamNamed('ready environments', 'JTA')
-const failingTeam = newTeamNamed('failing environments', 'JTB')
+const stamp = Date.now().toString(36)
+const readyTeam = { name: `Journey ${stamp} ready`, serviceCode: 'JTA' }
+const failingTeam = { name: `Journey ${stamp} failing`, serviceCode: 'JTB' }
 
-// From the chosen environment's page: the overview's own "Deploy a model" link
+async function createTeam({ name, serviceCode }) {
+  await NewTeamPage.create({
+    name,
+    serviceCode,
+    description: 'Created by the journey tests'
+  })
+}
+
+// Chooses a team with the select and returns its slug once the portal is on// its overview. With script the choice navigates by itself, so the address is
+// the previous team's until it has; but choosing the team already selected (the
+// one the page opened on) submits nothing, so wait for the chosen team's own
+// address, which is met at once when the person is already there.
+async function chooseTeamAndReadSlug(teamName) {
+  const slug = await TeamsPage.teamSlug(teamName)
+
+  await TeamsPage.chooseTeam(teamName)
+  await browser.waitUntil(
+    async () =>
+      isTeamOverviewPath(new URL(await browser.getUrl()).pathname, slug),
+    { timeoutMsg: `Expected the portal to go to the team ${teamName}` }
+  )
+
+  return slug
+}
+
+// From the chosen environment's page: the overview's own "Add a model" link
 // names no environment, so the portal would pick its first one.
 async function deployModel(teamSlug, purpose) {
   await OverviewPage.open(teamSlug)
@@ -48,12 +74,15 @@ describe('Post-signin: environments and deployments', function () {
 
   before(async () => {
     await SignInPage.signIn()
-    readySlug = await createTeam(readyTeam)
-    failingSlug = await createTeam(failingTeam)
+    await createTeam(readyTeam)
+    await createTeam(failingTeam)
   })
 
   it('deploys a model and follows its progress to ready', async () => {
-    await EnvironmentPage.open(readySlug, ENVIRONMENT)
+    await TeamsPage.open()
+    readySlug = await chooseTeamAndReadSlug(readyTeam.name)
+
+    await OverviewPage.cardLink(ENVIRONMENT).click()
     await EnvironmentPage.deployButton.click()
 
     await DeployModelPage.chooseModel(MODEL_SLUG)
@@ -88,6 +117,9 @@ describe('Post-signin: environments and deployments', function () {
   itOnMockStack(
     'shows a failed change with its reason when the checks fail',
     async () => {
+      await TeamsPage.open()
+      failingSlug = await chooseTeamAndReadSlug(failingTeam.name)
+
       await deployModel(failingSlug, 'Journey test [mock:checks-failed]')
 
       await RequestProgressPage.finished.waitForDisplayed({
